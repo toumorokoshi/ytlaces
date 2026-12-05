@@ -2,4 +2,6 @@
 # we pretend to be gnome so that sway can use gnome utilities.
 # - gnome-keyring
 export XDG_CURRENT_DESKTOP=ubuntu:GNOME
+# Ensure system libdrm_amdgpu is loaded before /opt/amdgpu (ROCm) so Mesa/EGL initializes.
+export LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec sway --unsupported-gpu
