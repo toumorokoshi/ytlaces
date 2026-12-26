@@ -67,18 +67,18 @@
 				},
 				{
 					"Name": "",
-					"Behavior": "&kp",
+					"Behavior": "&to",
 					"Notes": "",
 					"Args": [
-						"PRINTSCREEN"
+						"mouse"
 					]
 				},
 				{
 					"Name": "",
-					"Behavior": "&to",
+					"Behavior": "&kp",
 					"Notes": "",
 					"Args": [
-						"fn"
+						"PRINTSCREEN"
 					]
 				},
 				{
@@ -462,7 +462,7 @@
 					"Behavior": "&mo",
 					"Notes": "",
 					"Args": [
-						"mouse"
+						"fn"
 					]
 				},
 				{
@@ -669,9 +669,11 @@
 				},
 				{
 					"Name": "",
-					"Behavior": "&none",
+					"Behavior": "&to",
 					"Notes": "",
-					"Args": []
+					"Args": [
+						"fn"
+					]
 				},
 				{
 					"Name": "",
@@ -1165,9 +1167,11 @@
 				},
 				{
 					"Name": "",
-					"Behavior": "&none",
+					"Behavior": "&to",
 					"Notes": "",
-					"Args": []
+					"Args": [
+						"main"
+					]
 				},
 				{
 					"Name": "",
@@ -1261,9 +1265,11 @@
 				},
 				{
 					"Name": "",
-					"Behavior": "&none",
+					"Behavior": "&bt",
 					"Notes": "",
-					"Args": []
+					"Args": [
+						"BT_CLR"
+					]
 				},
 				{
 					"Name": "",
@@ -1407,9 +1413,11 @@
 				},
 				{
 					"Name": "",
-					"Behavior": "&none",
+					"Behavior": "&kp",
 					"Notes": "",
-					"Args": []
+					"Args": [
+						"A"
+					]
 				},
 				{
 					"Name": "",
@@ -1451,9 +1459,11 @@
 				},
 				{
 					"Name": "",
-					"Behavior": "&none",
+					"Behavior": "&bt",
 					"Notes": "",
-					"Args": []
+					"Args": [
+						"BT_CLR"
+					]
 				},
 				{
 					"Name": "",

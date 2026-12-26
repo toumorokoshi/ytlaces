@@ -63,12 +63,14 @@ def compute_skill_diff(local_skills: Set[str], remote_skills: Set[str]) -> Tuple
 
 
 def parse_action(choice: str) -> str:
-    """Parse user choice string, returning 'copy' or 'delete'."""
+    """Parse user choice string, returning 'copy', 'delete', or 'skip'."""
     lowered = choice.strip().lower()
     if lowered in ("c", "copy"):
         return "copy"
     if lowered in ("d", "delete"):
         return "delete"
+    if lowered in ("s", "skip"):
+        return "skip"
     return ""
 
 
@@ -194,13 +196,13 @@ def prompt_action(
     input_func: Callable[[str], str] = input,
     item_type: str = "Skill",
 ) -> str:
-    """Prompt user until they choose to copy or delete a missing skill or file."""
-    prompt_text = f"{item_type} '{item}' is missing on {missing_on}. [c]opy or [d]elete? "
+    """Prompt user until they choose to copy, delete, or skip a missing skill or file."""
+    prompt_text = f"{item_type} '{item}' is missing on {missing_on}. [c]opy, [d]elete, or [s]kip? "
     while True:
         action = parse_action(input_func(prompt_text))
         if action:
             return action
-        print("Invalid choice. Enter 'c' to copy or 'd' to delete.")
+        print("Invalid choice. Enter 'c' to copy, 'd' to delete, or 's' to skip.")
 
 
 def sync_skills(
@@ -227,6 +229,8 @@ def sync_skills(
     local_only_dirs.sort(key=lambda p: (p.count("/"), p))
     remote_only_dirs.sort(key=lambda p: (p.count("/"), p))
 
+    skipped_items: Set[str] = set()
+
     # Handle local items missing on remote
     handled_local_dirs: Set[str] = set()
     for d in local_only_dirs:
@@ -240,6 +244,8 @@ def sync_skills(
                 delete_local_skill(local_dir / d)
             else:
                 delete_local_dir(local_dir / d, rel_path=d)
+        elif action == "skip":
+            skipped_items.add(d)
 
     for f in local_only_files:
         if is_subpath_of_any(f, handled_local_dirs):
@@ -247,6 +253,8 @@ def sync_skills(
         action = prompt_action(f, missing_on=remote_host, input_func=input_func, item_type="File")
         if action == "delete":
             delete_local_file(local_dir / f, rel_path=f)
+        elif action == "skip":
+            skipped_items.add(f)
 
     # Handle remote items missing on local
     handled_remote_dirs: Set[str] = set()
@@ -261,6 +269,8 @@ def sync_skills(
                 delete_remote_skill(remote_host, remote_dir, d)
             else:
                 delete_remote_dir(remote_host, remote_dir, d)
+        elif action == "skip":
+            skipped_items.add(d)
 
     for f in remote_only_files:
         if is_subpath_of_any(f, handled_remote_dirs):
@@ -268,16 +278,22 @@ def sync_skills(
         action = prompt_action(f, missing_on="local", input_func=input_func, item_type="File")
         if action == "delete":
             delete_remote_file(remote_host, remote_dir, f)
+        elif action == "skip":
+            skipped_items.add(f)
+
+    exclude_args: List[str] = []
+    for item in sorted(skipped_items):
+        exclude_args.append(f"--exclude=/{item}")
 
     print(f"==> Syncing: Local -> {remote_host} (updating newer/missing files)...")
     subprocess.run(
-        ["rsync", "-avzuh", "--progress", f"{local_dir}/", f"{remote_host}:{remote_dir}/"],
+        ["rsync", "-avzuh", "--progress", *exclude_args, f"{local_dir}/", f"{remote_host}:{remote_dir}/"],
         check=True,
     )
 
     print(f"==> Syncing: {remote_host} -> Local (updating newer/missing files)...")
     subprocess.run(
-        ["rsync", "-avzuh", "--progress", f"{remote_host}:{remote_dir}/", f"{local_dir}/"],
+        ["rsync", "-avzuh", "--progress", *exclude_args, f"{remote_host}:{remote_dir}/", f"{local_dir}/"],
         check=True,
     )
 

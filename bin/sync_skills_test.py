@@ -106,6 +106,10 @@ class TestSyncSkillsPureFunctions(unittest.TestCase):
         self.assertEqual(parse_action("D"), "delete")
         self.assertEqual(parse_action("delete"), "delete")
         self.assertEqual(parse_action("DELETE"), "delete")
+        self.assertEqual(parse_action("s"), "skip")
+        self.assertEqual(parse_action("S"), "skip")
+        self.assertEqual(parse_action("skip"), "skip")
+        self.assertEqual(parse_action("SKIP"), "skip")
         self.assertEqual(parse_action(""), "")
         self.assertEqual(parse_action("invalid"), "")
 
@@ -122,6 +126,7 @@ class TestSyncSkillsStateFunctions(unittest.TestCase):
     def test_prompt_action_valid(self):
         self.assertEqual(prompt_action("skill1", "cruise", input_func=lambda _: "c"), "copy")
         self.assertEqual(prompt_action("skill2", "cruise", input_func=lambda _: "d"), "delete")
+        self.assertEqual(prompt_action("skill3", "cruise", input_func=lambda _: "s"), "skip")
 
     def test_prompt_action_item_type(self):
         prompts = []
@@ -133,7 +138,7 @@ class TestSyncSkillsStateFunctions(unittest.TestCase):
         prompt_action("skill1/file.py", "cruise", input_func=capture_input, item_type="File")
         self.assertEqual(
             prompts[0],
-            "File 'skill1/file.py' is missing on cruise. [c]opy or [d]elete? ",
+            "File 'skill1/file.py' is missing on cruise. [c]opy, [d]elete, or [s]kip? ",
         )
 
     def test_prompt_action_retry_on_invalid(self):
@@ -343,6 +348,71 @@ class TestSyncSkillsStateFunctions(unittest.TestCase):
             self.assertEqual(len(prompts), 1)
             self.assertIn("Skill 'new-skill' is missing on myhost.", prompts[0])
             mock_delete_local_skill.assert_called_once_with(local_dir / "new-skill")
+
+    @patch("subprocess.run")
+    @patch("sync_skills_module.get_remote_entries")
+    @patch("sync_skills_module.get_local_entries")
+    @patch("sync_skills_module.delete_local_skill")
+    @patch("sync_skills_module.delete_remote_file")
+    def test_sync_skills_workflow_skip(
+        self,
+        mock_delete_remote_file,
+        mock_delete_local_skill,
+        mock_local_entries,
+        mock_remote_entries,
+        mock_run,
+    ):
+        mock_local_entries.return_value = ({"local-skill"}, set())
+        mock_remote_entries.return_value = (set(), {"remote-file.txt"})
+
+        responses = iter(["s", "skip"])
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            local_dir = Path(temp_dir) / "skills"
+            sync_skills(
+                remote_host="myhost",
+                local_dir=local_dir,
+                remote_dir="~/.agents/skills",
+                input_func=lambda _: next(responses),
+            )
+
+            # Neither should be deleted
+            mock_delete_local_skill.assert_not_called()
+            mock_delete_remote_file.assert_not_called()
+
+            # Verify rsync was run with --exclude for both skipped items
+            rsync_calls = [
+                call_args[0][0]
+                for call_args in mock_run.call_args_list
+                if call_args[0][0][0] == "rsync"
+            ]
+            self.assertEqual(len(rsync_calls), 2)
+            # Local -> Remote includes excludes
+            self.assertEqual(
+                rsync_calls[0],
+                [
+                    "rsync",
+                    "-avzuh",
+                    "--progress",
+                    "--exclude=/local-skill",
+                    "--exclude=/remote-file.txt",
+                    f"{local_dir}/",
+                    "myhost:~/.agents/skills/",
+                ],
+            )
+            # Remote -> Local includes excludes
+            self.assertEqual(
+                rsync_calls[1],
+                [
+                    "rsync",
+                    "-avzuh",
+                    "--progress",
+                    "--exclude=/local-skill",
+                    "--exclude=/remote-file.txt",
+                    "myhost:~/.agents/skills/",
+                    f"{local_dir}/",
+                ],
+            )
 
 
 if __name__ == "__main__":
